@@ -1,6 +1,25 @@
 <!--
   CHANGELOG
   =========
+  v31 — 14 Desember 2026
+  - Kesehatan Akun: kartu ringkasan, mode "Update Cepat" (isi banyak akun lalu Simpan sekali), urutkan akun,
+    detail kartu dilipat; status/followers kini dibedakan per nama + platform. Apps Script tidak berubah dari v30.
+
+  v30 — 14 Desember 2026
+  - Penjualan organik (Unit) juga dihapus; sheet Akun jadi 6 kolom (A-F).
+    WAJIB: perbarui Apps Script (Manage deployments > New version), baru hapus kolom salesUnit & salesOmzet.
+
+  v29 — 14 Desember 2026
+  - Kesehatan Akun: tabel "Followers per Bulan" (angka akhir bulan + naik/turun). Tidak ada perubahan Apps Script/sheet.
+
+  v28 — 14 Desember 2026
+  - Kolom salesOmzet dihapus dari kode dashboard dan Apps Script (sheet Akun jadi 7 kolom).
+    WAJIB: perbarui Apps Script (Manage deployments > New version), baru hapus kolom H di tab Akun.
+
+  v27 — 14 Desember 2026
+  - Omzet penjualan organik dihapus: panel "Kontribusi Penjualan Organik" di Ringkasan, input Omzet di kartu akun,
+    dan angka omzet di ringkasan akun. Penjualan (Unit) tetap. Apps Script & struktur sheet tidak berubah.
+
   v22 — 28 November 2026
   - Request Konten: sub-tab baru "📁 Folder Peminta" (di samping Ajukan Request & Daftar Request). Tampilan folder ala
     Explorer — satu folder per peminta, hanya berisi request berstatus Selesai. Klik folder untuk membuka
@@ -427,11 +446,6 @@ tfoot td{font-weight:700;border-top:1px solid var(--line);border-bottom:none;col
 .kontribusi-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:12px;padding-top:6px;}
 .kontribusi-item .ki-judul{font-weight:600;}
 .kontribusi-item .ki-meta{color:var(--muted);font-size:11px;}
-.sales-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);font-size:12px;}
-.sales-row .sr-dot{width:9px;height:9px;border-radius:50%;flex:none;}
-.sales-row .sr-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sales-row .sr-value{font-weight:700;font-size:12px;white-space:nowrap;}
-.sales-row .sr-pct{color:var(--muted);font-size:10.5px;min-width:32px;text-align:right;}
 
 .acc-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
 .btn{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer;font-weight:600;}
@@ -635,8 +649,6 @@ tbody tr{transition:background .12s ease;}
 /* ---------- Kontribusi / leaderboard ---------- */
 .kontribusi-person{border-radius:11px;transition:border-color .15s ease;}
 .kontribusi-person:hover{border-color:var(--purple);}
-.sales-row{border-radius:10px;transition:transform .15s ease, border-color .15s ease;}
-.sales-row:hover{transform:translateY(-1px);border-color:var(--purple);}
 
 /* ---------- Toasts / banners ---------- */
 .toast{border-radius:11px;box-shadow:var(--shadow-lg);}
@@ -1306,6 +1318,11 @@ details.int-guide[open]>summary{margin-bottom:12px;}
 .rq-open{font-size:11.5px;padding:5px 12px;text-decoration:none;white-space:nowrap;}
 .rq-nolink{font-size:11px;color:var(--muted);white-space:nowrap;}
 .rq-st{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;color:var(--c);border:1px solid var(--c);}
+.acc-tiles{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:12px;}
+.acc-tile{padding:12px 16px;} .acc-tile.act{cursor:pointer;} .acc-tile.act:hover,.acc-tile.on{border-color:var(--accent)!important;}
+.acc-tile-l{font-size:12px;color:var(--muted);font-weight:600;} .acc-tile-v{font-size:24px;font-weight:800;} .acc-tile-s{font-size:11px;color:var(--muted);}
+.acc-save{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;} .acc-save .btn:disabled{opacity:.5;cursor:default;}
+.acc-more{font-size:11px;padding:5px 12px;margin-bottom:12px;align-self:flex-start;}
 </style>
 </head>
 <body>
@@ -1425,21 +1442,6 @@ details.int-guide[open]>summary{margin-bottom:12px;}
           </div>
           <div id="kontribusiDetail" class="kontribusi-detail"></div>
         </div>
-      </div>
-    </div>
-
-    <div class="chart-card">
-      <div class="panel-title">Kontribusi Penjualan Organik</div>
-      <div class="panel-desc">Omzet penjualan organik berdasarkan akun (akumulasi semua data, tidak terikat filter periode)</div>
-      <div class="donut-layout">
-        <div class="chart-wrap-sm">
-          <canvas id="chartSalesKontribusi"></canvas>
-          <div class="chart-empty" id="chartSalesKontribusiEmpty" style="display:none;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
-            <div class="chart-empty-title" style="font-size:11px;">Belum ada data</div>
-          </div>
-        </div>
-        <div id="salesDetail" class="kontribusi-detail"></div>
       </div>
     </div>
 
@@ -1564,7 +1566,7 @@ details.int-guide[open]>summary{margin-bottom:12px;}
 
   <!-- ===================== PAGE 3: KESEHATAN AKUN ===================== -->
   <div class="page-view" data-page="3">
-    <div class="section-header"><h2>Status & Update Akun</h2><div class="muted-note">Klik tombol Update di tiap akun untuk memperbarui followers & status</div></div>
+    <div class="section-header"><h2>Status & Update Akun</h2><div class="muted-note">Isi beberapa akun sekaligus di Update Cepat lalu Simpan, atau pakai tampilan Kartu</div></div>
     <div class="filterbar acc-bar" id="accBar">
       <input type="text" id="accSearch" placeholder="Cari akun...  ( / )" style="min-width:180px;">
       <select id="accPlat"><option value="">Semua Platform</option></select>
@@ -1572,6 +1574,15 @@ details.int-guide[open]>summary{margin-bottom:12px;}
       <span class="res-count" id="accResultCount"></span>
     </div>
     <div class="grid grid-3" id="healthCards"></div>
+
+    <div class="section-header">
+      <h2>Followers per Bulan</h2>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="muted-note">Angka = update terakhir di bulan itu; naik/turun dibanding bulan sebelumnya yang ada datanya</div>
+        <select id="fbRange"><option value="3">3 bulan</option><option value="6" selected>6 bulan</option><option value="12">12 bulan</option></select>
+      </div>
+    </div>
+    <div class="card"><div class="table-scroll" id="fbTable"></div></div>
 
     
   </div>
@@ -1706,7 +1717,7 @@ details.int-guide[open]>summary{margin-bottom:12px;}
 
           <div class="int-sheet">
             <div class="int-sheet-h"><b>Akun</b><span>dibuat manual</span></div>
-            <div class="int-chips"><code class="inline">tanggal</code><code class="inline">nama</code><code class="inline">platform</code><code class="inline">status</code><code class="inline">followers</code><code class="inline">note</code><code class="inline">salesUnit</code><code class="inline">salesOmzet</code></div>
+            <div class="int-chips"><code class="inline">tanggal</code><code class="inline">nama</code><code class="inline">platform</code><code class="inline">status</code><code class="inline">followers</code><code class="inline">note</code></div>
           </div>
 
           <div class="int-sheet">
@@ -3105,18 +3116,16 @@ function updateAkunInline(nama, platform){
   const followers = parseFloat(document.getElementById('akun_followers_'+safeId).value)||0;
   const status    = document.getElementById('akun_status_'+safeId).value;
   const note      = document.getElementById('akun_note_'+safeId).value.trim();
-  const salesUnit  = parseFloat(document.getElementById('akun_salesunit_'+safeId).value)||0;
-  const salesOmzet = parseFloat(document.getElementById('akun_salesomzet_'+safeId).value)||0;
   const tanggal   = new Date().toISOString(); // datetime penuh agar entry terbaru selalu terdeteksi
 
   // Mode APPEND — setiap update selalu tambah entry baru (untuk history)
-  const rec = {tanggal, nama, platform, status, followers, note, salesUnit, salesOmzet};
+  const rec = {tanggal, nama, platform, status, followers, note};
   AKUN_LOG.push(rec);
 
   // Nilai-nilai ini sudah resmi dibaca & dikirim, jadi bukan "belum tersimpan"
   // lagi — bersihkan dari akunDirtyFields supaya render berikutnya menampilkan
   // data server apa adanya (bukan nilai lama yang ke-lock terus-menerus).
-  ['akun_followers_','akun_status_','akun_note_','akun_salesunit_','akun_salesomzet_'].forEach(p=> delete akunDirtyFields[p+safeId]);
+  ['akun_followers_','akun_status_','akun_note_'].forEach(p=> delete akunDirtyFields[p+safeId]);
 
   saveLocalState(); render();
   // Ambil ulang elemen msg setelah render(), karena render() membangun ulang
@@ -3156,13 +3165,11 @@ function verifyAndSyncAkunUpdate(rec, attempt){
   const delay = 1500 + attempt*1200;
   setTimeout(async ()=>{
     await pullFromSheet(true);
-    const latest = latestStatusPerAccount()[rec.nama];
+    const latest = latestStatusPerAccount()[accKey(rec.nama, rec.platform)];
     const matches = latest
       && Number(latest.followers)===Number(rec.followers)
       && String(latest.status)===String(rec.status)
-      && String(latest.note||'')===String(rec.note||'')
-      && Number(latest.salesUnit||0)===Number(rec.salesUnit||0)
-      && Number(latest.salesOmzet||0)===Number(rec.salesOmzet||0);
+      && String(latest.note||'')===String(rec.note||'');
     if(!matches){
       // Belum kebaca ulang dari spreadsheet — kembalikan entry lokal supaya
       // angka yang baru diisi tetap tampil benar, jangan sampai balik ke 0/kosong.
@@ -3174,8 +3181,8 @@ function verifyAndSyncAkunUpdate(rec, attempt){
 }
 
 /* Hitung % kenaikan follower vs bulan sebelumnya */
-function followerGrowthPct(nama){
-  const entries = AKUN_LOG.filter(r=>r.nama===nama && r.tanggal)
+function followerGrowthPct(nama, platform){
+  const entries = AKUN_LOG.filter(r=>r.nama===nama && (!r.platform || r.platform===platform) && r.tanggal)
     .map(r=>({...r, _d: new Date(r.tanggal)}))
     .filter(r=>!isNaN(r._d))
     .sort((a,b)=>b._d-a._d);
@@ -3329,11 +3336,13 @@ document.addEventListener('click', (ev)=>{
   setKpiTargetValue(id+'@'+monthKey, n);
   render();
 });
+function accKey(nama, platform){ return nama+'|'+(platform||''); }
 function latestStatusPerAccount(){
   const map = {};
   AKUN_LOG.forEach(r=>{
     const d = parseDate(r.tanggal); if(!d) return;
-    if(!map[r.nama] || d > parseDate(map[r.nama].tanggal)) map[r.nama] = r;
+    const k = accKey(r.nama, r.platform);
+    if(!map[k] || d >= parseDate(map[k].tanggal)) map[k] = r;
   });
   return map;
 }
@@ -3710,63 +3719,6 @@ function renderSummary(range){
       }).join('');
     }
   }
-  const omzetPerAkun = {};
-  AKUN_LOG.forEach(r=>{ omzetPerAkun[r.nama] = (omzetPerAkun[r.nama]||0) + (r.salesOmzet||0); });
-  const akunNamesSales = Object.keys(omzetPerAkun).filter(n=>omzetPerAkun[n]>0).sort((a,b)=>omzetPerAkun[b]-omzetPerAkun[a]);
-  const salesCanvas = document.getElementById('chartSalesKontribusi');
-  const salesEmpty  = document.getElementById('chartSalesKontribusiEmpty');
-  const salesDetailEl = document.getElementById('salesDetail');
-  destroyChart('chartSalesKontribusi');
-  if(salesCanvas){
-    if(akunNamesSales.length === 0){
-      salesCanvas.style.display = 'none';
-      if(salesEmpty) salesEmpty.style.display = 'flex';
-      if(salesDetailEl) salesDetailEl.innerHTML = '';
-    } else {
-      salesCanvas.style.display = 'block';
-      if(salesEmpty) salesEmpty.style.display = 'none';
-      const totalOmzet = akunNamesSales.reduce((s,n)=>s+omzetPerAkun[n],0);
-      if(salesDetailEl){
-        salesDetailEl.innerHTML = akunNamesSales.map((n,i)=>{
-          const val = omzetPerAkun[n];
-          const pct = totalOmzet>0 ? (val/totalOmzet*100).toFixed(0) : 0;
-          return `<div class="sales-row">
-            <span class="sr-dot" style="background:${palette[i%palette.length]}"></span>
-            <span class="sr-name">${escapeHtml(n)}</span>
-            <span class="sr-value">Rp ${numFmt(val)}</span>
-            <span class="sr-pct">${pct}%</span>
-          </div>`;
-        }).join('');
-      }
-      charts.chartSalesKontribusi = new Chart(salesCanvas, {
-        type:'doughnut',
-        data:{
-          labels: akunNamesSales,
-          datasets:[{
-            data: akunNamesSales.map(n=>omzetPerAkun[n]),
-            backgroundColor: palette,
-            borderColor: 'var(--panel)',
-            borderWidth: 3,
-            hoverOffset: 8,
-          }]
-        },
-        options:{
-          cutout:'60%',
-          plugins:{
-            legend:{ display:false },
-            tooltip:{ callbacks:{
-              label: ctx=>{
-                const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
-                const pct = total>0 ? ((ctx.parsed/total)*100).toFixed(1) : 0;
-                return ` ${ctx.label}: Rp ${numFmt(ctx.parsed)} (${pct}%)`;
-              }
-            }}
-          }
-        }
-      });
-    }
-  }
-
   // ── LEADERBOARD ──
   window._leaderboardVids = vidsPosted;
   renderLeaderboard();
@@ -4173,7 +4125,50 @@ function goVideoPage(p){
 });
 
 /* ============== RENDER: PAGE 3 KESEHATAN AKUN ============== */
+/* v29: followers per bulan per akun (nama + platform). Nilai tiap bulan = entry terakhir di bulan itu. */
+function followersByMonth(nama, platform){
+  const out = {};
+  AKUN_LOG.filter(r=>r.nama===nama && (!r.platform || r.platform===platform) && Number(r.followers)>0)
+    .map((r,i)=>({d:parseDate(r.tanggal), f:Number(r.followers), i}))
+    .filter(r=>r.d)
+    .sort((a,b)=>fmtISO(a.d).localeCompare(fmtISO(b.d)) || a.i-b.i)
+    .forEach(r=>{ out[fmtISO(r.d).slice(0,7)] = r.f; });
+  return out;
+}
+function renderFollowerBulanan(){
+  const box = document.getElementById('fbTable');
+  if(!box) return;
+  if(!ACCOUNTS.length){ box.innerHTML = '<div class="muted-note">Belum ada akun terdaftar.</div>'; return; }
+  const n = Number(document.getElementById('fbRange').value)||6;
+  const now = new Date();
+  const months = Array.from({length:n}, (_,i)=>new Date(now.getFullYear(), now.getMonth()-(n-1-i), 1));
+  const key = d=>fmtISO(d).slice(0,7);
+  const label = d=>d.toLocaleDateString('id-ID',{month:'short',year:'numeric'});
+  const head = months.map((d,i)=>`<th style="text-align:right;">${label(d)}${i===n-1?' (berjalan)':''}</th>`).join('');
+  const rows = ACCOUNTS.map(acc=>{
+    const data = followersByMonth(acc.nama, acc.platform);
+    const cells = months.map((d,i)=>{
+      const k = key(d), val = data[k];
+      if(val === undefined) return '<td style="text-align:right;color:var(--muted);">—</td>';
+      const prevKey = Object.keys(data).filter(x=>x<k).sort().pop();
+      let sub = '<span style="color:var(--muted);">data awal</span>';
+      if(prevKey){
+        const diff = val - data[prevKey], pct = diff/data[prevKey]*100;
+        const color = diff>0 ? 'var(--good)' : diff<0 ? 'var(--red)' : 'var(--muted)';
+        const gap = prevKey !== key(new Date(d.getFullYear(), d.getMonth()-1, 1));
+        const from = gap ? ` <span style="color:var(--muted);">dari ${label(new Date(prevKey+'-01T00:00:00'))}</span>` : '';
+        sub = `<span style="color:${color};">${diff>0?'▲ +':diff<0?'▼ −':''}${numFmt(Math.abs(diff))} (${Math.abs(pct).toFixed(1)}%)</span>${from}`;
+      }
+      return `<td style="text-align:right;white-space:nowrap;"><b>${numFmt(val)}</b><div style="font-size:11px;">${sub}</div></td>`;
+    }).join('');
+    return `<tr><td style="white-space:nowrap;">${platformPill(acc.platform)} ${escapeHtml(acc.nama)}</td>${cells}</tr>`;
+  }).join('');
+  box.innerHTML = `<table><thead><tr><th>Akun</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+document.addEventListener('change', e=>{ if(e.target && e.target.id==='fbRange') renderFollowerBulanan(); });
+
 function renderHealth(range){
+  renderFollowerBulanan();
   const statusMap = latestStatusPerAccount();
   const wrap = document.getElementById('healthCards');
   if(!ACCOUNTS.length){
@@ -4181,18 +4176,16 @@ function renderHealth(range){
     return;
   }
   wrap.innerHTML = ACCOUNTS.map(acc=>{
-    const r = statusMap[acc.nama] || {};
+    const r = statusMap[accKey(acc.nama, acc.platform)] || {};
     const curStatus    = r.status    || 'Aktif';
     const curFollowers = r.followers != null ? r.followers : '';
     const curNote      = r.note      || '';
-    const curSalesUnit  = r.salesUnit  != null ? r.salesUnit  : '';
-    const curSalesOmzet = r.salesOmzet != null ? r.salesOmzet : '';
     const lastUpd      = r.tanggal   ? `<span style="font-size:10px;color:var(--muted);">Update: ${r.tanggal}</span>` : `<span style="font-size:10px;color:var(--muted);">Belum ada data</span>`;
     const tagClass     = r.status ? statusTagClass(r.status) : 'blue';
     const safeId       = safeIdFor(acc.nama, acc.platform);
 
     // Follower growth badge
-    const growth = followerGrowthPct(acc.nama);
+    const growth = followerGrowthPct(acc.nama, acc.platform);
     let growthBadge = '';
     if(growth !== null){
       const pct = parseFloat(growth.pct);
@@ -4287,33 +4280,6 @@ function renderHealth(range){
         </div>`;
     }
 
-    // Total penjualan organik (akumulasi semua entry yang pernah diinput utk akun ini)
-    const accLog = AKUN_LOG.filter(r2=>r2.nama===acc.nama);
-    const totalSalesUnit  = accLog.reduce((s,r2)=>s+(r2.salesUnit ||0),0);
-    const totalSalesOmzet = accLog.reduce((s,r2)=>s+(r2.salesOmzet||0),0);
-    let salesBadge = '';
-    if(totalSalesUnit>0 || totalSalesOmzet>0){
-      salesBadge = `
-        <div class="acc-stat" style="background:rgba(63,216,140,.08);border-left-color:var(--good);" title="Akumulasi seluruh entry penjualan organik akun ini">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div>
-              <div class="acc-stat-label">Total Penjualan Organik</div>
-              <div style="font-size:16px;font-weight:700;color:var(--good);">${numFmt(totalSalesUnit)} unit</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:9px;color:var(--muted);margin-bottom:2px;">Omzet</div>
-              <div style="font-size:13px;font-weight:700;color:var(--good);">Rp ${numFmt(totalSalesOmzet)}</div>
-            </div>
-          </div>
-        </div>`;
-    } else {
-      salesBadge = `
-        <div class="acc-stat">
-          <div class="acc-stat-label" style="margin-bottom:2px;">Total Penjualan Organik</div>
-          <div style="font-size:12px;color:var(--muted);">Belum ada data penjualan tercatat</div>
-        </div>`;
-    }
-
     return `<div class="card acc-card">
       <div class="acc-card-head">
         <div>
@@ -4337,18 +4303,9 @@ function renderHealth(range){
               <option value="Suspended" ${curStatus==='Suspended'?'selected':''}>Suspended / Banned</option>
             </select>
           </div>
-          <div class="field" style="margin:0;">
-            <label class="acc-field-label">Penjualan (Unit)</label>
-            <input type="number" id="akun_salesunit_${safeId}" value="${curSalesUnit}" placeholder="0" min="0" class="acc-field-input">
-          </div>
-          <div class="field" style="margin:0;">
-            <label class="acc-field-label">Penjualan (Omzet Rp)</label>
-            <input type="number" id="akun_salesomzet_${safeId}" value="${curSalesOmzet}" placeholder="0" min="0" class="acc-field-input">
-          </div>
         </div>
       </div>
       <div class="acc-card-stats">
-        ${salesBadge}
         ${growthBadge}
         ${viewsErBadge}
         ${engagementBadge}
@@ -4868,13 +4825,12 @@ function handleWrite(data) {
     if (!sh) return { status: 'error', message: 'Sheet Akun tidak ditemukan' };
     // Pastikan header ada
     if (sh.getLastRow() === 0) {
-      sh.appendRow(['tanggal', 'nama', 'platform', 'status', 'followers', 'note', 'salesUnit', 'salesOmzet']);
+      sh.appendRow(['tanggal', 'nama', 'platform', 'status', 'followers', 'note']);
     }
     // Mode APPEND — setiap update = baris baru (untuk history & perbandingan)
     sh.appendRow([
       data.tanggal, data.nama, data.platform,
-      data.status, data.followers || 0, data.note || '',
-      data.salesUnit || 0, data.salesOmzet || 0
+      data.status, data.followers || 0, data.note || ''
     ]);
 
   } else if (data.sheetType === 'kreator_list') {
@@ -5225,7 +5181,7 @@ function jsonOutput(obj) {
 // ============================================================
 // STRUKTUR SHEET:
 // "Produksi" : tanggal | judul | nama | tipe | produk | platform | views | likes | comments | shares | lastUpdated | akunPosting | saves | reposts | tanggalPosting | hookRate | kunjunganLP | konversiLP | statusKonten | ctr
-// "Akun"     : tanggal | nama  | platform | status | followers | note | salesUnit | salesOmzet
+// "Akun"     : tanggal | nama  | platform | status | followers | note
 // "Kreator"  : nama
 // "Produk"   : nama
 // "Akun_List": nama | platform
@@ -5314,8 +5270,7 @@ async function pullFromSheet(silent, isBackgroundAutoSync){
       const d = parseDate(r.tanggal);
       if(!d || !r.nama) return;
       AKUN_LOG.push({ tanggal: fmtISO(d), nama: r.nama, platform: r.platform, status: r.status||'Aktif',
-        followers: parseFloat(r.followers)||0, note: r.note||'',
-        salesUnit: parseFloat(r.salesunit)||0, salesOmzet: parseFloat(r.salesomzet)||0 });
+        followers: parseFloat(r.followers)||0, note: r.note||'' });
       // Fallback saja: kalau kombinasi nama+platform ini belum tercatat lewat Akun_List
       // (mis. data lama), baru ditambahkan dari histori sebagai akun baru.
       if(!findByNamaPlatform(ACCOUNTS, r.nama, r.platform)) ACCOUNTS.push({nama:r.nama, platform:r.platform||'TikTok'});
@@ -5962,18 +5917,20 @@ document.getElementById('btnOrphanRun').onclick = async ()=>{
     const cards = [...document.querySelectorAll('#healthCards > .acc-card')];
     let shown = 0;
     cards.forEach(c=>{
-      const ok = (!q || c.dataset.name.toLowerCase().includes(q)) && (!plat || c.dataset.plat===plat) && (!accStatus || c.dataset.status===accStatus);
+      const ok = (!q || c.dataset.name.toLowerCase().includes(q)) && (!plat || c.dataset.plat===plat) && (!accStatus || c.dataset.status===accStatus) && (!window.accBelum || c.dataset.belum==='1') && (!window.accBad || c.dataset.status!=='Aktif');
       c.classList.toggle('sec-hidden', !ok); if(ok) shown++;
     });
     document.getElementById('accResultCount').textContent = cards.length ? (shown+' dari '+cards.length+' akun') : '';
     markActiveFilters();
+    if(window.accSync) window.accSync();
   }
+  window.accReapply = accApply;
   function accAfterRender(){
     const cards = [...document.querySelectorAll('#healthCards > .acc-card')];
     const sm = latestStatusPerAccount(), cnt = {};
     cards.forEach((c,i)=>{
       const a = ACCOUNTS[i]; if(!a) return;
-      const stt = (sm[a.nama]&&sm[a.nama].status) || 'Aktif';
+      const stt = (sm[accKey(a.nama,a.platform)]||{}).status || 'Aktif';
       c.dataset.name = a.nama; c.dataset.plat = a.platform||''; c.dataset.status = stt;
       cnt[stt] = (cnt[stt]||0)+1;
     });
@@ -6385,6 +6342,192 @@ function vidQuickFilter(list){
   }
   const _rs=renderSummary; renderSummary=function(range){ const r=_rs.apply(this,arguments); try{ refresh(range); }catch(e){ console.warn('v21 overview',e); } return r; };
   try{ refresh(getRange()); }catch(e){}
+})();
+</script>
+<script>
+/* ============== v31: KESEHATAN AKUN — ringkasan, Update Cepat, urutkan, detail kartu ============== */
+(function(){
+  const bar = document.getElementById('accBar'), cards = document.getElementById('healthCards');
+  if(!bar || !cards) return;
+  const STATUS = [['Aktif','Aktif'],['Warning','Warning'],['Restricted','Restricted'],['Suspended','Suspended / Banned']];
+  const draft = {}, openDetail = new Set();
+  let view = 'cepat', sort = '', saving = false;
+  try{ view = localStorage.getItem('creativeAccView') || 'cepat'; }catch(e){}
+  window.accBelum = false;
+  window.accBad = false;
+
+  bar.insertAdjacentHTML('beforebegin', '<div class="grid acc-tiles" id="accTiles"></div>');
+  bar.insertAdjacentHTML('beforeend',
+    '<select id="accSort" aria-label="Urutkan akun"><option value="">Urutan daftar</option><option value="lama">Paling lama belum update</option><option value="followers">Followers terbanyak</option><option value="naik">Kenaikan tertinggi</option><option value="turun">Penurunan terbesar</option></select>'
+    + '<div class="pipe" id="accViewBtns" style="margin:0;"><button type="button" class="pipe-btn" data-view="cepat">Update Cepat</button><button type="button" class="pipe-btn" data-view="kartu">Kartu</button></div>');
+  cards.insertAdjacentHTML('beforebegin', '<div class="card" id="accQuick"><div class="table-scroll" id="accQuickTable"></div><div class="acc-save"><button type="button" class="btn primary" id="accSaveAll">Simpan</button><button type="button" class="btn" id="accPickBelum">Centang yang belum update</button><span class="muted-note" id="accSaveMsg"></span></div></div>');
+
+  const thisMonth = () => fmtISO(new Date()).slice(0,7);
+  function info(a){
+    const r = latestStatusPerAccount()[accKey(a.nama, a.platform)] || {};
+    const d = parseDate(r.tanggal);
+    const data = followersByMonth(a.nama, a.platform);
+    const prevKey = Object.keys(data).filter(k=>k<thisMonth()).sort().pop();
+    const followers = Number(r.followers)||0;
+    const prev = prevKey ? data[prevKey] : null;
+    return { a, r, id: safeIdFor(a.nama, a.platform), followers, prev,
+      diff: (prev!==null && followers && d && fmtISO(d).slice(0,7)===thisMonth()) ? followers-prev : null,
+      date: d ? fmtISO(d) : '', status: r.status||'Aktif', belum: !d || fmtISO(d).slice(0,7)!==thisMonth() };
+  }
+  function diffHtml(followers, prev){
+    if(prev===null || !followers) return '<span style="color:var(--muted);">—</span>';
+    const d = followers-prev, c = d>0?'var(--good)':d<0?'var(--red)':'var(--muted)';
+    return `<span style="color:${c};font-weight:600;white-space:nowrap;">${d>0?'▲ +':d<0?'▼ −':''}${numFmt(Math.abs(d))}</span>`;
+  }
+  function sorted(list){
+    const by = { lama:(x,y)=>x.date.localeCompare(y.date), followers:(x,y)=>y.followers-x.followers,
+      naik:(x,y)=>(y.diff??-Infinity)-(x.diff??-Infinity), turun:(x,y)=>(x.diff??Infinity)-(y.diff??Infinity) }[sort];
+    return by ? list.slice().sort(by) : list;
+  }
+  const picked = () => ACCOUNTS.map(info).filter(x=>draft[x.id] && draft[x.id].pick);
+  function updateSaveBtn(){
+    const n = picked().length, b = document.getElementById('accSaveAll');
+    b.textContent = saving ? 'Menyimpan…' : (n ? `Simpan ${n} akun` : 'Simpan');
+    b.disabled = saving || !n;
+  }
+  function renderQuick(list){
+    const box = document.getElementById('accQuickTable');
+    const f = document.activeElement, focus = f && box.contains(f) ? [f.closest('tr').dataset.id, f.dataset.f] : null;
+    const rows = sorted(list).map(x=>{
+      const v = draft[x.id] || {};
+      const followers = v.followers !== undefined ? v.followers : (x.followers||'');
+      const status = v.status !== undefined ? v.status : x.status;
+      const note = v.note !== undefined ? v.note : (x.r.note||'');
+      return `<tr data-id="${x.id}">
+        <td><input type="checkbox" data-f="pick" ${v.pick?'checked':''} aria-label="Simpan akun ini"></td>
+        <td style="white-space:nowrap;">${platformPill(x.a.platform)} <b>${escapeHtml(x.a.nama)}</b><div style="font-size:10.5px;color:${x.belum?'var(--yellow)':'var(--muted)'};">${x.date?'Update '+fmtDateID(new Date(x.date+'T00:00:00')):'Belum ada data'}${x.belum?' · belum bulan ini':''}</div></td>
+        <td><input type="number" min="0" class="acc-field-input" data-f="followers" value="${followers}" style="width:120px;"></td>
+        <td data-diff style="text-align:right;">${diffHtml(x.belum && v.followers === undefined ? 0 : Number(followers)||0, x.prev)}</td>
+        <td><select class="acc-field-input" data-f="status">${STATUS.map(s=>`<option value="${s[0]}" ${status===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></td>
+        <td><input type="text" class="acc-field-input" data-f="note" value="${escapeHtml(note)}" placeholder="Catatan..."></td></tr>`;
+    }).join('');
+    box.innerHTML = `<table><thead><tr><th></th><th>Akun</th><th>Followers</th><th style="text-align:right;">vs bulan lalu</th><th>Status</th><th>Catatan</th></tr></thead><tbody>${rows}</tbody></table>`;
+    if(focus){ const el = box.querySelector(`tr[data-id="${focus[0]}"] [data-f="${focus[1]}"]`); if(el) el.focus(); }
+  }
+  function renderTiles(list){
+    const total = list.reduce((s,x)=>s+x.followers,0), belum = list.filter(x=>x.belum).length, bad = list.filter(x=>x.status!=='Aktif').length;
+    const comparable = list.filter(x=>x.diff!==null), diff = comparable.reduce((s,x)=>s+x.diff,0);
+    const tile = (label, value, sub, act, on) => `<div class="card acc-tile ${act?'act':''} ${on?'on':''}" ${act?`data-act="${act}" role="button" tabindex="0"`:''}><div class="acc-tile-l">${label}</div><div class="acc-tile-v">${value}</div><div class="acc-tile-s">${sub}</div></div>`;
+    document.getElementById('accTiles').innerHTML =
+      tile('Total followers', numFmt(total), list.length+' akun')
+      + tile('Perubahan vs bulan lalu', comparable.length ? (diff>0?'+':diff<0?'−':'')+numFmt(Math.abs(diff)) : '—', comparable.length+' akun bisa dibandingkan')
+      + tile('Belum update bulan ini', belum, window.accBelum?'Klik untuk tampilkan semua':'Klik untuk menyaring', 'belum', window.accBelum)
+      + tile('Akun bermasalah', bad, window.accBad?'Klik untuk tampilkan semua':'Klik untuk menyaring', 'bad', window.accBad);
+  }
+  function apply(){
+    cards.style.display = view==='kartu' ? '' : 'none';
+    document.getElementById('accQuick').style.display = view==='cepat' && ACCOUNTS.length ? '' : 'none';
+    if(!ACCOUNTS.length) cards.style.display = '';
+    document.querySelectorAll('#accViewBtns .pipe-btn').forEach(b=>b.classList.toggle('on', b.dataset.view===view));
+  }
+  /* filter (cari/platform/status/belum update) dihitung di accApply pada kartu; tabel mengikuti */
+  window.accSync = function(){
+    const els = [...cards.querySelectorAll(':scope > .acc-card')];
+    els.forEach((c,i)=>{
+      const a = ACCOUNTS[i]; if(!a) return;
+      const tr = document.querySelector(`#accQuickTable tr[data-id="${safeIdFor(a.nama,a.platform)}"]`);
+      if(tr) tr.style.display = c.classList.contains('sec-hidden') ? 'none' : '';
+    });
+  };
+  function decorate(list){
+    const els = [...cards.querySelectorAll(':scope > .acc-card')];
+    const order = sorted(list).map(x=>x.id);
+    els.forEach((c,i)=>{
+      const x = list[i]; if(!x) return;
+      c.dataset.belum = x.belum ? '1' : ''; c.style.order = order.indexOf(x.id);
+      const stats = c.querySelector('.acc-card-stats'); if(!stats) return;
+      const btn = document.createElement('button'); btn.type='button'; btn.className='btn acc-more';
+      const set = () => { const o = openDetail.has(x.id); stats.style.display = o?'':'none'; btn.textContent = o?'Sembunyikan detail':'Lihat detail'; };
+      btn.onclick = () => { openDetail.has(x.id) ? openDetail.delete(x.id) : openDetail.add(x.id); set(); };
+      stats.before(btn); set();
+    });
+  }
+  const _rh = renderHealth;
+  renderHealth = function(range){
+    _rh(range);
+    const list = ACCOUNTS.map(info);
+    decorate(list); renderQuick(list); renderTiles(list); apply(); updateSaveBtn();
+    accReapply();
+  };
+
+  const quick = document.getElementById('accQuick');
+  function onEdit(e){
+    const f = e.target.dataset.f, tr = e.target.closest('tr[data-id]'); if(!f || !tr) return;
+    lastLocalEditAt = Date.now();
+    const v = draft[tr.dataset.id] || (draft[tr.dataset.id] = {});
+    if(f==='pick') v.pick = e.target.checked;
+    else { v[f] = e.target.value; v.pick = true; tr.querySelector('[data-f="pick"]').checked = true; }
+    if(f==='followers'){
+      const x = ACCOUNTS.map(info).find(x=>x.id===tr.dataset.id);
+      if(x) tr.querySelector('[data-diff]').innerHTML = diffHtml(Number(e.target.value)||0, x.prev);
+    }
+    updateSaveBtn();
+  }
+  quick.addEventListener('input', onEdit);
+  quick.addEventListener('change', onEdit);
+  quick.addEventListener('keydown', e=>{
+    if(e.key!=='Enter' || e.target.dataset.f!=='followers') return;
+    e.preventDefault();
+    const all = [...quick.querySelectorAll('tr[data-id]')].filter(t=>t.style.display!=='none').map(t=>t.querySelector('[data-f="followers"]'));
+    onEdit({target:e.target});
+    const next = all[all.indexOf(e.target)+1]; if(next){ next.focus(); next.select(); }
+  });
+  document.getElementById('accPickBelum').onclick = ()=>{
+    ACCOUNTS.map(info).filter(x=>x.belum).forEach(x=>{ (draft[x.id]||(draft[x.id]={})).pick = true; });
+    render();
+  };
+  function verifyBatch(recs, attempt){
+    setTimeout(async ()=>{
+      await pullFromSheet(true);
+      const map = latestStatusPerAccount();
+      const missing = recs.filter(rec=>{ const l = map[accKey(rec.nama,rec.platform)];
+        return !(l && Number(l.followers)===Number(rec.followers) && String(l.status)===String(rec.status) && String(l.note||'')===String(rec.note||'')); });
+      if(missing.length){ missing.forEach(r=>AKUN_LOG.push(r)); saveLocalState(); render(); if(attempt<4) verifyBatch(missing, attempt+1); }
+    }, 1500 + attempt*1200);
+  }
+  document.getElementById('accSaveAll').onclick = async ()=>{
+    const todo = picked(); if(!todo.length || saving) return;
+    const tanggal = new Date().toISOString();
+    const recs = todo.map(x=>{ const v = draft[x.id];
+      return { tanggal, nama:x.a.nama, platform:x.a.platform,
+        status: v.status !== undefined ? v.status : x.status,
+        followers: parseFloat(v.followers !== undefined ? v.followers : x.followers)||0,
+        note: String(v.note !== undefined ? v.note : (x.r.note||'')).trim() }; });
+    saving = true; updateSaveBtn();
+    recs.forEach(r=>AKUN_LOG.push(r));
+    todo.forEach(x=>{ delete draft[x.id]; ['akun_followers_','akun_status_','akun_note_'].forEach(p=>delete akunDirtyFields[p+x.id]); });
+    saveLocalState(); render();
+    const sent = [], msg = document.getElementById('accSaveMsg');
+    for(const rec of recs){
+      msg.textContent = `Mengirim ${sent.length+1} dari ${recs.length}…`;
+      if(await pushOneToSheet({sheetType:'akun_update', ...rec})==='ok') sent.push(rec);
+    }
+    saving = false; updateSaveBtn();
+    const ok = sent.length===recs.length;
+    msg.textContent = ok ? `✅ ${sent.length} akun terkirim ke spreadsheet.` : `⚠️ ${sent.length} dari ${recs.length} terkirim ke spreadsheet; sisanya hanya tersimpan di dashboard.`;
+    showToast('Update akun', msg.textContent, ok?'success':'warn');
+    if(sent.length) verifyBatch(sent, 0);
+  };
+  function tileAct(e){
+    const t = e.target.closest('[data-act]'); if(!t) return;
+    if(t.dataset.act==='belum'){ window.accBelum = !window.accBelum; }
+    else { window.accBad = !window.accBad; }
+    render();
+  }
+  document.getElementById('accTiles').addEventListener('click', tileAct);
+  document.getElementById('accTiles').addEventListener('keydown', e=>{ if(e.key==='Enter') tileAct(e); });
+  document.getElementById('accSort').addEventListener('change', e=>{ sort = e.target.value; render(); });
+  document.getElementById('accViewBtns').addEventListener('click', e=>{
+    const b = e.target.closest('[data-view]'); if(!b) return;
+    view = b.dataset.view; try{ localStorage.setItem('creativeAccView', view); }catch(err){}
+    apply();
+  });
+  render();
 })();
 </script>
 </body>
