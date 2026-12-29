@@ -5,7 +5,7 @@
   - Daftar Request Konten: filter baru "Diminta Oleh". Tidak ada perubahan data/Apps Script.
   - Bar tombol bagian (mis. Status & Update Akun | Followers per Bulan) tidak lagi menempel saat di-scroll, supaya tidak menutupi isi halaman.
   - Perbaikan warna sub-tab (Ajukan/Daftar/Folder, dll.) di mode gelap: latar tidak lagi putih, tulisan jadi terbaca.
-  - Tombol baru "Kirim Report WA": rekap harian jumlah konten per editor (dari Daftar Konten, tanggal produksi) + antrian request.
+  - Tombol baru "Kirim Report WA": rekap jumlah konten per editor (dari Daftar Konten, tanggal produksi) + antrian request; bisa pilih tanggal/periode, editor, dan isi report.
 
   v31 — 14 Desember 2026
   - Kesehatan Akun: kartu ringkasan, mode "Update Cepat" (isi banyak akun lalu Simpan sekali), urutkan akun,
@@ -6547,70 +6547,182 @@ function vidQuickFilter(list){
   render();
 })();
 </script>
-<!-- v32: Report WA harian editor -->
+<!-- v32: Report WA editor -->
 <style>
 #waFab{position:fixed;right:22px;bottom:22px;z-index:30;display:flex;align-items:center;gap:8px;padding:13px 20px;border:0;border-radius:99px;background:#25D366;color:#fff;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(37,211,102,.35);}
-#waModal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;}
+#waModal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:12px;}
 #waModal.open{display:flex;}
-#waModal .wa-box{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;width:100%;max-width:480px;max-height:100%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;}
-#waModal .wa-row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;}
-#waModal input,#waModal textarea{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;}
-#waModal textarea{width:100%;box-sizing:border-box;min-height:300px;resize:vertical;line-height:1.5;}
-#waModal button{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;padding:9px 14px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
-#waModal #waSend{background:#25D366;border-color:#25D366;color:#fff;}
+#waModal .wa-box{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;width:100%;max-width:780px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;font-size:13px;}
+#waModal .wa-head{padding:14px 24px 0;} #waModal .wa-head b{font-size:16px;} #waModal .wa-head div{color:var(--muted);margin-top:3px;}
+#waModal .wa-body{overflow-y:auto;padding:14px 24px;display:flex;flex-direction:column;gap:12px;min-height:0;}
+#waModal .wa-sec{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:14px;flex-shrink:0;}
+#waModal .wa-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;margin-bottom:10px;}
+#waModal .wa-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+#waModal button{font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+#waModal .wa-chip{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:99px;padding:8px 14px;}
+#waModal .wa-chip.on{background:linear-gradient(135deg,var(--pink),#2563EB);border-color:transparent;color:#fff;}
+#waModal .wa-chip.on::before{content:'✓ ';}
+#waModal .wa-link{border:0;background:none;color:var(--cyan);padding:0 4px;}
+#waModal input,#waModal textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;box-sizing:border-box;}
+#waModal summary{cursor:pointer;font-weight:700;}
+#waModal #waText{width:100%;min-height:240px;resize:vertical;line-height:1.55;}
+#waModal .wa-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 24px;border-top:1px solid var(--line);}
+#waModal .wa-foot button{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:10px;padding:10px 18px;}
+#waModal .wa-foot #waSend{background:#25D366;border-color:#25D366;color:#fff;}
+#waModal .wa-foot #waClose{margin-left:auto;background:transparent;}
+#waModal .wa-hint{color:var(--muted);font-size:12px;}
+@media(max-width:600px){#waModal .wa-hint{display:none;} #waModal .wa-body,#waModal .wa-head,#waModal .wa-foot{padding-left:14px;padding-right:14px;}}
 @media print{#waFab,#waModal{display:none !important;}}
 </style>
 <button type="button" id="waFab">💬 Kirim Report WA</button>
 <div id="waModal" role="dialog" aria-modal="true" aria-label="Report WA editor">
   <div class="wa-box">
-    <div class="wa-row"><b>Report Editor</b><button type="button" id="waClose">✕ Tutup</button></div>
-    <div class="wa-row"><label>Tanggal <input type="date" id="waDate"></label></div>
-    <textarea id="waText" spellcheck="false"></textarea>
-    <div class="wa-row"><button type="button" id="waCopy">📋 Salin</button><button type="button" id="waSend">Kirim ke WhatsApp</button></div>
+    <div class="wa-head"><b>Kirim Report WA</b><div>Pilih tanggal, editor, dan data yang ditampilkan, lalu kirim via WhatsApp.</div></div>
+    <div class="wa-body">
+      <div class="wa-sec">
+        <div class="wa-title">Tanggal Report</div>
+        <div class="wa-chips" id="waQuick">
+          <button type="button" class="wa-chip" data-q="filter">🔗 Ikuti Filter Periode Dashboard</button>
+          <button type="button" class="wa-chip" data-q="today">Hari Ini</button>
+          <button type="button" class="wa-chip" data-q="yesterday">Kemarin</button>
+          <button type="button" class="wa-chip" data-q="7">7 Hari</button>
+          <button type="button" class="wa-chip" data-q="30">30 Hari</button>
+          <button type="button" class="wa-chip" data-q="month">Bulan Ini</button>
+          <button type="button" class="wa-chip" data-q="lastmonth">Bulan Lalu</button>
+        </div>
+        <div class="wa-chips" style="margin-top:10px;">Dari <input type="date" id="waFrom"> sampai <input type="date" id="waTo"></div>
+      </div>
+      <div class="wa-sec">
+        <div class="wa-title">Pilih Editor <span style="font-weight:500;text-transform:none;" id="waEdInfo"></span>
+          <span style="margin-left:auto;"><button type="button" class="wa-link" id="waAll">Semua</button><button type="button" class="wa-link" id="waNone">Kosongkan</button></span></div>
+        <div class="wa-chips" id="waEditors"></div>
+      </div>
+      <div class="wa-sec">
+        <div class="wa-title">Isi Report</div>
+        <div class="wa-chips" id="waCols">
+          <button type="button" class="wa-chip on" data-c="judul">Daftar Judul</button>
+          <button type="button" class="wa-chip" data-c="tipe">Rincian Tipe</button>
+          <button type="button" class="wa-chip" data-c="platform">Rincian Platform</button>
+          <button type="button" class="wa-chip" data-c="hari">Rincian per Hari</button>
+          <button type="button" class="wa-chip on" data-c="antri">Masih Antri</button>
+        </div>
+      </div>
+      <details class="wa-sec">
+        <summary>✉️ Pesan tambahan &amp; nomor tujuan</summary>
+        <input type="text" id="waNote" placeholder="Pesan tambahan (muncul di akhir report)" style="width:100%;margin-top:10px;">
+        <input type="tel" id="waPhone" placeholder="Nomor WA tujuan, mis. 0812xxxx (kosongkan untuk pilih di WhatsApp)" style="width:100%;margin-top:8px;">
+      </details>
+      <div class="wa-sec"><div class="wa-title">Preview Pesan</div><textarea id="waText" spellcheck="false"></textarea></div>
+    </div>
+    <div class="wa-foot">
+      <button type="button" id="waSend">Kirim via WhatsApp</button>
+      <button type="button" id="waCopy">📋 Salin Teks</button>
+      <span class="wa-hint">Ctrl+Enter = salin</span>
+      <button type="button" id="waClose">Tutup</button>
+    </div>
   </div>
 </div>
 <script>
 (function(){
   const $ = id=>document.getElementById(id);
-  function buildReport(iso){
-    const per = new Map();
-    const get = nama=>{ const n=(nama||'').trim()||'(Tanpa nama)'; const k=normName(n);
-      if(!per.has(k)) per.set(k,{nama:n,total:0,judul:new Map(),antri:0}); return per.get(k); };
-    // Hasil kerja = baris Daftar Konten dengan tanggal produksi itu (termasuk Request yang jadi Selesai hari itu)
-    VIDEOS.forEach(v=>{
-      if(String(v.tanggal||'').slice(0,10)!==iso) return;
-      const e=get(v.nama); e.total++;
-      const j=String(v.judul||'(tanpa judul)').replace(/\s*\(\d+\/\d+\)$/,'');
-      e.judul.set(j,(e.judul.get(j)||0)+1);
+  const picked = new Set();   // kosong = semua editor
+  const nameOf = n=>(n||'').trim()||'(Tanpa nama)';
+  const isOpen = ()=>$('waModal').classList.contains('open');
+
+  function editorMap(){
+    const m=new Map();
+    [...TEAM, ...VIDEOS.map(v=>v.nama), ...REQUESTS.map(r=>r.pic)].forEach(n=>{
+      if((n||'').trim() && !m.has(normName(n))) m.set(normName(n), n.trim());
     });
-    // Antrian = request yang belum Selesai/Ditolak, hanya untuk laporan hari ini
-    if(iso===fmtISO(new Date())) REQUESTS.forEach(r=>{
-      if(r.status==='Selesai' || r.status==='Ditolak' || !(r.pic||'').trim()) return;
+    return m;
+  }
+  function renderEditors(){
+    const m=editorMap();
+    [...picked].forEach(k=>{ if(!m.has(k)) picked.delete(k); });
+    $('waEditors').innerHTML=[...m].map(([k,n])=>`<button type="button" class="wa-chip ${picked.has(k)?'on':''}" data-k="${escapeHtml(k)}">${escapeHtml(n)}</button>`).join('') || 'Belum ada editor.';
+    $('waEdInfo').textContent = picked.size ? '('+picked.size+' dipilih)' : '(kosong = semua editor)';
+  }
+  const has = c=>$('waCols').querySelector('[data-c="'+c+'"]').classList.contains('on');
+  const tglID = (iso,o)=>new Date(iso+'T00:00:00').toLocaleDateString('id-ID',o||{day:'numeric',month:'short',year:'numeric'});
+  const counts = (arr,fn)=>{ const m=new Map(); arr.forEach(x=>{ const k=fn(x); m.set(k,(m.get(k)||0)+1); }); return [...m]; };
+
+  function build(){
+    let a=$('waFrom').value, b=$('waTo').value;
+    if(!a && !b) return '';
+    a=a||b; b=b||a; if(a>b) [a,b]=[b,a];
+    const m=editorMap(), per=new Map();
+    const get=n=>{ const nm=nameOf(n), k=normName(nm); if(!per.has(k)) per.set(k,{nama:m.get(k)||nm,list:[],antri:0}); return per.get(k); };
+    const ok=n=>!picked.size || picked.has(normName(nameOf(n)));
+    picked.forEach(k=>get(m.get(k)));
+    // Hasil kerja = baris Daftar Konten menurut tanggal produksi (termasuk Request yang jadi Selesai hari itu)
+    VIDEOS.forEach(v=>{ const d=String(v.tanggal||'').slice(0,10); if(d>=a && d<=b && ok(v.nama)) get(v.nama).list.push(v); });
+    const today=fmtISO(new Date());
+    if(has('antri') && a<=today && today<=b) REQUESTS.forEach(r=>{
+      if(r.status==='Selesai' || r.status==='Ditolak' || !(r.pic||'').trim() || !ok(r.pic)) return;
       get(r.pic).antri += Math.max(1, parseInt(r.qty,10)||1);
     });
-    const list=[...per.values()].sort((a,b)=>b.total-a.total || a.nama.localeCompare(b.nama,'id'));
-    const tgl=new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-    let t='*LAPORAN EDITOR*\n'+tgl+'\n\nTotal selesai: *'+list.reduce((s,e)=>s+e.total,0)+' konten*\n';
-    list.forEach(e=>{
-      t+='\n*'+e.nama+'* — '+e.total+' konten\n';
-      e.judul.forEach((n,j)=>{ t+='• '+j+(n>1?' (x'+n+')':'')+'\n'; });
-      if(e.antri) t+='_Masih antri: '+e.antri+' konten_\n';
+    const list=[...per.values()].sort((x,y)=>y.list.length-x.list.length || x.nama.localeCompare(y.nama,'id'));
+    const total=list.reduce((s,e)=>s+e.list.length,0), antri=list.reduce((s,e)=>s+e.antri,0);
+    const aktif=list.filter(e=>e.list.length).length, top=list.length?list[0].list.length:0;
+    const garis='━━━━━━━━━━━━━━';
+    let t=(a===b?'*LAPORAN HARIAN EDITOR*\n'+tglID(a,{weekday:'long',day:'numeric',month:'long',year:'numeric'})
+                  :'*LAPORAN EDITOR*\n'+tglID(a)+' – '+tglID(b))
+      +'\n'+garis+'\nSelesai : *'+total+' konten*\nEditor aktif : *'+aktif+' orang*\n';
+    if(antri) t+='Masih antri : *'+antri+' konten*\n';
+    t+=garis+'\n';
+    list.forEach((e,i)=>{
+      const n=e.list.length;
+      t+='\n'+(i+1)+'. *'+e.nama+'* — *'+n+' konten*\n';
+      if(n && picked.size!==1 && aktif>1){ const f=Math.max(1,Math.round(n/top*8)); t+='▰'.repeat(f)+'▱'.repeat(8-f)+'\n'; }
+      if(has('tipe') && n) t+=''+counts(e.list,v=>v.tipe||'-').map(([k,c])=>k+' '+c).join(' · ')+'\n';
+      if(has('platform') && n) t+=''+counts(e.list,v=>v.platform||'-').map(([k,c])=>k+' '+c).join(' · ')+'\n';
+      if(has('hari') && n) t+=''+counts(e.list,v=>String(v.tanggal).slice(0,10)).sort().map(([k,c])=>tglID(k,{day:'numeric',month:'short'})+': '+c).join(' · ')+'\n';
+      if(has('judul')) counts(e.list,v=>String(v.judul||'(tanpa judul)').replace(/\s*\(\d+\/\d+\)$/,'')).forEach(([j,c])=>{ t+='   ▸ '+j+(c>1?' _×'+c+'_':'')+'\n'; });
+      if(e.antri) t+='   _antri '+e.antri+' konten_\n';
     });
-    if(!list.length) t+='\nBelum ada data di tanggal ini.\n';
+    if(!list.length) t+='\n_Belum ada data di periode ini._\n';
+    const note=$('waNote').value.trim(); if(note) t+='\n'+note+'\n';
     return t.trim();
   }
-  const fill = ()=>{ if($('waDate').value) $('waText').value=buildReport($('waDate').value); };
-  const close = ()=>$('waModal').classList.remove('open');
-  $('waFab').addEventListener('click',()=>{ $('waDate').value=fmtISO(new Date()); fill(); $('waModal').classList.add('open'); });
-  $('waDate').addEventListener('change',fill);
-  $('waClose').addEventListener('click',close);
-  $('waModal').addEventListener('click',e=>{ if(e.target===$('waModal')) close(); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
-  $('waSend').addEventListener('click',()=>window.open('https://wa.me/?text='+encodeURIComponent($('waText').value),'_blank','noopener'));
-  $('waCopy').addEventListener('click',()=>{
+  const fill=()=>{ $('waText').value=build(); };
+
+  function setQuick(q){
+    const now=new Date(), y=now.getFullYear(), mo=now.getMonth(), d=now.getDate();
+    const back=n=>new Date(y,mo,d-n);
+    let r;
+    if(q==='filter') r=getRange();
+    else if(q==='yesterday') r=[back(1),back(1)];
+    else if(q==='7') r=[back(6),now];
+    else if(q==='30') r=[back(29),now];
+    else if(q==='month') r=[new Date(y,mo,1),now];
+    else if(q==='lastmonth') r=[new Date(y,mo-1,1),new Date(y,mo,0)];
+    else r=[now,now];
+    $('waFrom').value=fmtISO(r[0]); $('waTo').value=fmtISO(r[1]);
+    $('waQuick').querySelectorAll('.wa-chip').forEach(x=>x.classList.toggle('on',x.dataset.q===q));
+    fill();
+  }
+  const close=()=>$('waModal').classList.remove('open');
+  function copy(){
     const ta=$('waText'), ok=()=>showToast('Report disalin','Tinggal tempel di WhatsApp');
     const old=()=>{ ta.select(); document.execCommand('copy'); ok(); };
     if(navigator.clipboard) navigator.clipboard.writeText(ta.value).then(ok,old); else old();
+  }
+  $('waFab').addEventListener('click',()=>{ renderEditors(); setQuick('today'); $('waModal').classList.add('open'); });
+  $('waQuick').addEventListener('click',e=>{ const x=e.target.closest('[data-q]'); if(x) setQuick(x.dataset.q); });
+  ['waFrom','waTo'].forEach(id=>$(id).addEventListener('change',()=>{ $('waQuick').querySelectorAll('.wa-chip').forEach(x=>x.classList.remove('on')); fill(); }));
+  $('waEditors').addEventListener('click',e=>{ const x=e.target.closest('[data-k]'); if(!x) return;
+    const k=x.dataset.k; picked.has(k)?picked.delete(k):picked.add(k); renderEditors(); fill(); });
+  $('waAll').addEventListener('click',()=>{ editorMap().forEach((n,k)=>picked.add(k)); renderEditors(); fill(); });
+  $('waNone').addEventListener('click',()=>{ picked.clear(); renderEditors(); fill(); });
+  $('waCols').addEventListener('click',e=>{ const x=e.target.closest('[data-c]'); if(x){ x.classList.toggle('on'); fill(); } });
+  $('waNote').addEventListener('input',fill);
+  $('waClose').addEventListener('click',close);
+  $('waModal').addEventListener('click',e=>{ if(e.target===$('waModal')) close(); });
+  document.addEventListener('keydown',e=>{ if(!isOpen()) return; if(e.key==='Escape') close(); if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); copy(); } });
+  $('waCopy').addEventListener('click',copy);
+  $('waSend').addEventListener('click',()=>{
+    let hp=$('waPhone').value.replace(/\D/g,''); if(hp.startsWith('0')) hp='62'+hp.slice(1);
+    window.open('https://wa.me/'+hp+'?text='+encodeURIComponent($('waText').value),'_blank','noopener');
   });
 })();
 </script>
